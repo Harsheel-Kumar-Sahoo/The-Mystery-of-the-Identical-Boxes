@@ -1,6 +1,8 @@
 const $=(s,e=document)=>e.querySelector(s);
 function h(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids.flat(3));return e}
-const btn=(t,f,p={})=>h('button',{type:'button',textContent:t,onclick:f,...p});
+const svg=(p,c='ic')=>`<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`;
+const BI={'Reset':'M4 12a8 8 0 1 0 3-6M4 4v5h5','Check':'M5 12l5 5L20 7','Hint':'M9 18h6M10 21h4M12 3a6 6 0 0 0-3 11v1h6v-1a6 6 0 0 0-3-11','Try again':'M4 12a8 8 0 1 0 3-6M4 4v5h5','Show answer':'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M12 9a3 3 0 1 0 .1 0','Back':'M20 12H4M10 6l-6 6 6 6','Next':'M4 12h16M14 6l6 6-6 6','Next step':'M7 4l13 8-13 8z','Shuffle weights':'M3 7h4l9 10h5M3 17h4l9-10h5M18 4l3 3-3 3M18 14l3 3-3 3','Empty pans':'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13','Play again':'M7 4l13 8-13 8z'};
+const btn=(t,f,p={})=>{const b=h('button',{type:'button',textContent:t,onclick:f,...p});if(BI[t])b.insertAdjacentHTML('afterbegin',svg(BI[t]));return b};
 const say=()=>{const e=h('p');e.setAttribute('role','status');return e};
 const tell=(e,t,good)=>{e.textContent=t;e.className=good===undefined?'':good?'ok':'no'};
 /* every activity gets a Reset button */
@@ -8,9 +10,11 @@ function act(page,title,draw){const body=h('div');const go=()=>{body.replaceChil
   page.append(h('section',{className:'panel'},h('h2',{textContent:title}),body,btn('Reset',go)));go()}
 const text=(page,title,...ps)=>page.append(h('section',{className:'panel'},h('h2',{textContent:title}),ps.map(p=>typeof p=='string'?h('p',{textContent:p}):p)));
 
-function scale(el){const beam=h('div',{className:'beam'}),L=h('div',{className:'pan'}),R=h('div',{className:'pan'});
-  el.append(h('div',{className:'scale'},beam,L,R));
-  return{L,R,tilt(d){const s=Math.sign(d);beam.style.transform=`rotate(${-7*s}deg)`;L.style.transform=`translateY(${18*s}px)`;R.style.transform=`translateY(${-18*s}px)`}}}
+function scale(el){const box=h('div',{className:'scale'});
+  box.innerHTML='<svg class="stand" viewBox="0 0 150 224" aria-hidden="true"><defs><linearGradient id="br" x2="1" y2="0"><stop offset="0" stop-color="#8a5d08"/><stop offset=".4" stop-color="#ffe08a"/><stop offset="1" stop-color="#8a5d08"/></linearGradient></defs><ellipse cx="75" cy="214" rx="70" ry="9" fill="#0002"/><path d="M67 14h16l5 180H62z" fill="url(#br)"/><path d="M30 212q4-22 45-22t45 22z" fill="#1F3F52"/></svg>';
+  const beam=h('div',{className:'beam'}),arm=()=>{const a=h('div',{className:'arm'}),pan=h('div',{className:'pan'});a.innerHTML='<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M4 100 50 0 96 100M50 0v100"/></svg>';a.append(pan);return[a,pan]};
+  const[a,L]=arm(),[b,R]=arm();box.append(beam,a,b);el.append(box);
+  return{L,R,tilt(d){const s=Math.sign(d),y=(beam.offsetWidth||300)*.061*s;beam.style.transform=`rotate(${-7*s}deg)`;a.style.transform=`translateY(${y}px)`;b.style.transform=`translateY(${-y}px)`}}}
 const IDS=[...'ABCDEF'];
 const weights=()=>{const n=[1,2,3,4,5,6,7,8,9].sort(()=>Math.random()-.5);return Object.fromEntries(IDS.map((k,i)=>[k,n[i]]))};
 /* tap or drag a box, then a pan */
@@ -118,17 +122,20 @@ function practice(el){let i=0,score=0;const miss=[];
     el.append(h('p',{textContent:`${i+1}. ${q}`}),h('div',{className:'row'},o.map((t,j)=>btn(t,()=>{if(done)return;done=true;const g=j==a;g?score++:miss.push(`${q} Answer: ${o[a]}. ${why}`);tell(m,`${g?'Correct.':'Not quite. Answer: '+o[a]+'.'} ${why}`,g);nx.disabled=false}))),m,nx)})()}
 
 const PAGES={
- Home:['M3 11 12 4l9 7M6 10v10h12V10',p=>{p.append(h('h1',{textContent:'The Mystery of the Identical Boxes'}));
-   const art=h('div');art.innerHTML='<svg viewBox="0 0 200 110" width="100%" height="200" class="ic" role="img" aria-label="A balance tipping between two identical boxes"><path d="M100 30v70M70 100h60"/><g class="tip"><path d="M30 30h140M30 30v28M170 30v28"/><path d="M16 58h28v28H16zM156 58h28v28h-28z" style="fill:#3A9BB8"/></g></svg>';
-   p.append(art,h('p',{className:'hand',textContent:'Same shape, same size. Different weight.'}),h('div',{},Object.keys(PAGES).slice(1).map(k=>h('section',{className:'panel'},h('h2',{textContent:k}),btn('Open '+k,()=>show(k))))))}],
- Learn:['M4 5h7v15H4zM13 5h7v15h-7z',p=>{
+ Home:['M3 11 12 3l9 8v10H3z',p=>{const top=h('div');top.style.textAlign='center';top.append(h('div',{className:'hand',textContent:'Same shape, same size. Different weight.'}),h('h1',{textContent:'The Mystery of the Identical Boxes'}));p.append(top);
+   const s=scale(top);[s.L,s.R].forEach((e,i)=>e.append(h('span',{className:'box',textContent:'AB'[i]})));let d=1;s.tilt(d);
+   if(!window.matchMedia?.('(prefers-reduced-motion:reduce)').matches){const t=setInterval(()=>{if(!s.L.isConnected)return clearInterval(t);s.tilt(d=-d)},1800)}
+   const about={Learn:['Start here','How a balance, a program and searching work.'],'Try It Lab':['Play freely','Weigh boxes and shapes with no score.'],Missions:['Make a plan','Find the lightest and the heaviest box.'],Puzzles:['Think it out','Keep every balance level.'],Practice:['Test yourself','Ten questions with helpful answers.']};
+   p.append(h('div',{className:'dash'},Object.entries(about).map(([k,[tag,info]])=>{const c=btn('',()=>show(k),{className:'dc'});c.innerHTML=`<span class="badge">${svg(PAGES[k][0])}</span><span class="hand">${tag}</span><h3>${k}</h3><span>${info}</span>`;return c})))}],
+ Learn:['M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M9 7h6',p=>{
    text(p,'The mystery','The boxes look the same, but each has a different weight. A letter names a box. It does not tell its weight.','Can you find the lightest? The heaviest too?');
    text(p,'Rules','Do not open a box or look inside. Your hands may help you guess, but a guess is not always correct. Use a balance.');
-   act(p,'How a balance works',el=>{const s=scale(el),m=say();[['Left down',1,'The left box is heavier. The right box is lighter.'],['Right down',-1,'The right box is heavier. The left box is lighter.'],['Level',0,'Both boxes weigh the same.']].forEach(([t,d,w])=>el.append(btn(t,()=>{s.tilt(d);tell(m,w)})));el.append(m)});
+   act(p,'How a balance works',el=>{const s=scale(el),m=say();[s.L,s.R].forEach((p,i)=>p.append(h('span',{className:'box',textContent:'AB'[i]})));[['Left down',1,'The left box is heavier. The right box is lighter.'],['Right down',-1,'The right box is heavier. The left box is lighter.'],['Level',0,'Both boxes weigh the same.']].forEach(([t,d,w])=>el.append(btn(t,()=>{s.tilt(d);tell(m,w)})));el.append(m)});
    act(p,'Program and algorithm',(el,reset)=>{const li=['Compare two boxes.','Keep the lighter one.','Compare with the next box.','Repeat until all have had a turn.'].map(t=>h('li',{textContent:t}));let i=0;
      el.append(h('p',{textContent:'A program is a set of instructions that tells a computer what to do. An algorithm is a clear set of steps for solving a problem.'}),h('ol',{},li),btn('Next step',()=>{li.forEach((x,j)=>x.className=j==i%4?'on':'');i++}))});
    text(p,'Why searching matters','You did not guess. You followed clear steps again and again. A good technique helps us find things clearly and carefully.');
-   text(p,'Searching is everywhere','A book in a library. A train or flight in a schedule. A file in folders. A name in a register.','We may search for the first, last, least, greatest, or something in between.')}],
+   const tile=([t,d])=>{const e=h('div',{className:'tile'});e.innerHTML=svg(d)+`<span>${t}</span>`;return e};
+   text(p,'Searching is everywhere',h('div',{className:'dash'},[['A book in a library','M5 4h13v16H5zM9 4v16'],['A train or flight in a schedule','M3 8h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z'],['A file in folders','M3 6h6l2 3h10v11H3z'],['A name in a register','M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zv14']].map(tile)),'We may search for the first, last, least, greatest, or something in between.')}],
  'Try It Lab':['M9 3h6M10 3v6l-6 11h16L14 9V3',p=>{
    act(p,'Free balance',el=>{let w=weights();const list=h('ul'),s=weigher(el,w,(a,b,x,y)=>list.append(h('li',{textContent:`${x} is heavier than ${y}`})));
      el.append(btn('Empty pans',()=>s.clear()),btn('Shuffle weights',()=>{Object.assign(w,weights());list.replaceChildren();s.clear()}),h('h3',{textContent:'History'}),list)});
@@ -138,15 +145,17 @@ const PAGES={
  Missions:['M5 21V4h13l-3 4 3 4H5',p=>{
    act(p,'Mission 1: Lightest',el=>mission(el,false));act(p,'Mission 2: Heaviest',el=>{el.append(h('p',{textContent:'Mix the boxes again!'}));mission(el,true)});
    act(p,'Challenge: two and two',challenge);
-   act(p,'Talk About It',el=>[['Could you tell the lightest box just by looking?','No. They all look the same.'],['Why was the balance useful?','It compares weights fairly.'],['What was the same in both missions?','We compared, kept one and repeated.'],['What changed for the heaviest box?','We kept the heavier one.']].forEach(([q,a])=>{let f=false;const c=btn(q,()=>{f=!f;c.textContent=f?a:q},{className:'row'});el.append(c)}))}],
+   act(p,'Talk About It',el=>[['Could you tell the lightest box just by looking?','No. They all look the same.'],['Why was the balance useful?','It compares weights fairly.'],['What was the same in both missions?','We compared, kept one and repeated.'],['What changed for the heaviest box?','We kept the heavier one.']].forEach(([q,a])=>{let f=false;const c=btn(q,()=>{f=!f;c.textContent=f?a:q},{className:'flip row'});el.append(c)}))}],
  Puzzles:['M4 4h7v4a2 2 0 1 0 2 0V4h7v16H4z',p=>{act(p,'Balance puzzles',puzzle);act(p,'Make your own',own)}],
  Practice:['M4 12l5 5L20 6',p=>act(p,'Practice',practice)]};
 const nav=$('#nav'),menu=$('#menu');
 const shut=()=>{nav.classList.remove('open');menu.setAttribute('aria-expanded',false);$('details').open=false};
 function show(name){const m=$('#main');m.replaceChildren();if(name!='Home')m.append(h('h1',{textContent:name}));PAGES[name][1](m);
   [...$('#tabs').children].forEach(b=>b.dataset.p==name?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));shut();scrollTo(0,0)}
-for(const[k,[d]]of Object.entries(PAGES)){const b=btn('',()=>show(k));b.dataset.p=k;b.innerHTML=`<svg width="20" height="20" viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="${d}"/></svg> ${k}`;$('#tabs').append(b)}
+for(const[k,[d]]of Object.entries(PAGES)){const b=btn('',()=>show(k));b.dataset.p=k;b.innerHTML=svg(d)+k;$('#tabs').append(b)}
 menu.onclick=()=>menu.setAttribute('aria-expanded',nav.classList.toggle('open'));
 document.addEventListener('click',e=>{if(e.target.isConnected&&!e.target.closest('header'))shut()});
 document.addEventListener('keydown',e=>{if(e.key=='Escape')shut()});
+$('.brand').onclick=()=>show('Home');
+for(const k of Object.keys(PAGES))$('#flinks').append(btn(k,()=>show(k)));
 show('Home');
