@@ -17,18 +17,34 @@ function scale(el){const box=h('div',{className:'scale'});
   return{L,R,tilt(d){const s=Math.sign(d),y=(beam.offsetWidth||300)*.061*s;beam.style.transform=`rotate(${-7*s}deg)`;a.style.transform=`translateY(${y}px)`;b.style.transform=`translateY(${-y}px)`}}}
 const IDS=[...'ABCDEF'];
 const weights=()=>{const n=[1,2,3,4,5,6,7,8,9].sort(()=>Math.random()-.5);return Object.fromEntries(IDS.map((k,i)=>[k,n[i]]))};
-/* tap or drag a box, then a pan */
-function weigher(el,w,onPair){let sel=null,on=[null,null];
-  const rack=h('div',{className:'row'}),msg=say(),s=scale(el),pans=[s.L,s.R];
-  const boxes=IDS.map(k=>btn(k,()=>{sel=k;boxes.forEach(b=>b.setAttribute('aria-pressed',b.textContent==k))},{className:'box',draggable:true,ondragstart:e=>{sel=k;e.dataTransfer.setData('text',k)}}));
-  function put(i){if(!sel)return tell(msg,'Tap a box first.');if(on[1-i]==sel)on[1-i]=null;on[i]=sel;sel=null;boxes.forEach(b=>b.setAttribute('aria-pressed',false));show()}
-  function show(){pans.forEach((p,i)=>p.replaceChildren(h('span',{className:'box hand',textContent:on[i]||''})));
+/* tap or drag a box; boxes on pans can be moved again */
+function weigher(el,w,onPair){let sel=null,on=[null,null],last='',dragged=false;
+  const rack=h('div',{className:'row rack'}),msg=say(),s=scale(el),pans=[s.L,s.R];
+  const mark=()=>[...boxes,...el.querySelectorAll('.pan .box')].forEach(b=>b.setAttribute('aria-pressed',b.textContent==sel));
+  function movable(b,k){
+    b.onpointerdown=e=>{if(e.button)return;const x=e.clientX,y=e.clientY;let ghost;b.setPointerCapture?.(e.pointerId);
+      b.onpointermove=m=>{if(!ghost){if(Math.hypot(m.clientX-x,m.clientY-y)<6)return;ghost=h('div',{className:'box ghost',textContent:k});document.body.append(ghost);b.style.opacity=.3}
+        ghost.style.left=m.clientX+'px';ghost.style.top=m.clientY+'px'};
+      const end=u=>{b.onpointermove=b.onpointerup=b.onpointercancel=null;b.style.opacity='';if(!ghost)return;ghost.remove();dragged=true;setTimeout(()=>dragged=false);
+        if(u.type=='pointercancel')return;const t=document.elementFromPoint(u.clientX,u.clientY),i=pans.findIndex(p=>p.parentNode.contains(t));
+        i<0?remove(k):place(k,i)};
+      b.onpointerup=b.onpointercancel=end};
+    return b}
+  const boxes=IDS.map(k=>movable(btn(k,()=>{if(dragged)return;sel=k;mark()},{className:'box'}),k));
+  function place(k,i){const from=on.indexOf(k);if(from>=0)on[from]=on[i];on[i]=k;sel=null;show()}
+  function remove(k){const from=on.indexOf(k);if(from>=0)on[from]=null;sel=null;show()}
+  function put(i){if(dragged)return;if(!sel)return tell(msg,'Tap a box first.');place(sel,i)}
+  function show(){pans.forEach((p,i)=>{const k=on[i];p.replaceChildren();if(!k)return;
+      const b=btn(k,e=>{if(dragged||(sel&&sel!=k))return;e.stopPropagation();sel=k;mark()},{className:'box'});
+      b.onkeydown=e=>{if(e.key=='Delete'||e.key=='Backspace'){e.preventDefault();remove(k)}};p.append(movable(b,k))});
+    boxes.forEach(b=>b.style.visibility=on.includes(b.textContent)?'hidden':'');mark();
     const[a,b]=on;if(!a||!b){s.tilt(0);return tell(msg,'Put one box on each pan.')}
-    s.tilt(w[a]-w[b]);const[x,y]=w[a]>w[b]?[a,b]:[b,a];tell(msg,`${x} is heavier than ${y}.`);onPair&&onPair(a,b,x,y)}
-  pans.forEach((p,i)=>{p.tabIndex=0;p.setAttribute('role','button');p.setAttribute('aria-label',(i?'Right':'Left')+' pan');p.onclick=()=>put(i);
-    p.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();put(i)}};p.ondragover=e=>e.preventDefault();p.ondrop=e=>{e.preventDefault();put(i)}});
+    s.tilt(w[a]-w[b]);const[x,y]=w[a]>w[b]?[a,b]:[b,a];tell(msg,`${x} is heavier than ${y}.`);
+    const key=x+y;if(key!=last){last=key;onPair&&onPair(a,b,x,y)}}
+  pans.forEach((p,i)=>{p.tabIndex=0;p.setAttribute('role','group');p.setAttribute('aria-label',(i?'Right':'Left')+' pan');p.onclick=()=>put(i);
+    p.onkeydown=e=>{if(e.target==p&&(e.key=='Enter'||e.key==' ')){e.preventDefault();put(i)}}});
   rack.append(...boxes);el.prepend(rack);el.append(msg);show();
-  return{clear(){on=[null,null];show()}}}
+  return{clear(){on=[null,null];last='';sel=null;show()}}}
 
 function quiz(el,q,opts,right,why,done){const m=say();el.append(h('p',{textContent:q}),h('div',{className:'row'},opts.map((o,i)=>btn(o,()=>{const g=i==right;tell(m,(g?'Yes. ':'Not yet. ')+(g?why:'Think about the balance again.'),g);done&&done(g)}))),m)}
 
@@ -122,7 +138,7 @@ function practice(el){let i=0,score=0;const miss=[];
     el.append(h('p',{textContent:`${i+1}. ${q}`}),h('div',{className:'row'},o.map((t,j)=>btn(t,()=>{if(done)return;done=true;const g=j==a;g?score++:miss.push(`${q} Answer: ${o[a]}. ${why}`);tell(m,`${g?'Correct.':'Not quite. Answer: '+o[a]+'.'} ${why}`,g);nx.disabled=false}))),m,nx)})()}
 
 const PAGES={
- Home:['M3 11 12 3l9 8v10H3z',p=>{const top=h('div');top.style.textAlign='center';top.append(h('div',{className:'hand',textContent:'Same shape, same size. Different weight.'}),h('h1',{textContent:'The Mystery of the Identical Boxes'}));p.append(top);
+ Home:['M3 11 12 3l9 8v10H3z',p=>{const top=h('div',{className:'home'});top.style.textAlign='center';top.append(h('div',{className:'hand',textContent:'Same shape, same size. Different weight.'}),h('h1',{textContent:'The Mystery of the Identical Boxes'}));p.append(top);
    const s=scale(top);[s.L,s.R].forEach((e,i)=>e.append(h('span',{className:'box',textContent:'AB'[i]})));let d=1;s.tilt(d);
    if(!window.matchMedia?.('(prefers-reduced-motion:reduce)').matches){const t=setInterval(()=>{if(!s.L.isConnected)return clearInterval(t);s.tilt(d=-d)},1800)}
    const about={Learn:['Start here','How a balance, a program and searching work.'],'Try It Lab':['Play freely','Weigh boxes and shapes with no score.'],Missions:['Make a plan','Find the lightest and the heaviest box.'],Puzzles:['Think it out','Keep every balance level.'],Practice:['Test yourself','Ten questions with helpful answers.']};
